@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カフェイン 半減期 睡眠影響 健康計算機</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  canvas { max-width: 100%; }
+  .drink-btn { transition: all 0.15s; }
+  .drink-btn:hover { transform: scale(1.05); }
+</style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+<div class="max-w-4xl mx-auto p-4">
+
+  <!-- Header -->
+  <div class="bg-white rounded-xl shadow p-6 mb-4">
+    <h1 class="text-2xl font-bold text-gray-800">☕ カフェイン 半減期 睡眠影響 計算機</h1>
+    <p class="text-gray-500 text-sm mt-1">体内カフェイン濃度を時系列でシミュレーション。就寝時刻への影響を判定します。</p>
+  </div>
+
+  <!-- Settings row -->
+  <div class="bg-white rounded-xl shadow p-4 mb-4">
+    <div class="flex flex-wrap gap-4 items-end">
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">半減期（時間）<br><span class="text-gray-400">遺伝的個人差 3〜7h</span></label>
+        <input id="halfLife" type="range" min="3" max="7" step="0.5" value="5"
+          class="w-32" oninput="updateHalfLifeLabel(); redraw()">
+        <span id="hlLabel" class="ml-2 text-sm font-bold text-blue-600">5.0h</span>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">就寝予定時刻</label>
+        <input id="bedtime" type="time" value="23:00"
+          class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" oninput="redraw()">
+      </div>
+      <div class="text-sm text-gray-600">
+        <div class="text-xs text-gray-400 mb-0.5">1日合計カフェイン</div>
+        <div id="totalMg" class="text-xl font-bold text-gray-800">0 mg</div>
+        <div id="totalStatus" class="text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add intake -->
+  <div class="bg-white rounded-xl shadow p-6 mb-4">
+    <h2 class="text-base font-bold text-gray-700 mb-3">摂取を追加</h2>
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-2 mb-4">
+      <button onclick="quickAdd('コーヒー（普通）')" class="drink-btn flex flex-col items-center bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm hover:bg-amber-100" aria-label="コーヒー（普通）を追加">
+        <span class="text-2xl">☕</span><span class="text-xs font-medium mt-1">コーヒー 普通</span><span class="text-xs text-gray-400">90mg</span>
+      </button>
+      <button onclick="quickAdd('コーヒー（大）')" class="drink-btn flex flex-col items-center bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm hover:bg-amber-100" aria-label="コーヒー（大）を追加">
+        <span class="text-2xl">☕</span><span class="text-xs font-medium mt-1">コーヒー 大</span><span class="text-xs text-gray-400">150mg</span>
+      </button>
+      <button onclick="quickAdd('エスプレッソ')" class="drink-btn flex flex-col items-center bg-brown-50 border border-amber-300 rounded-lg p-3 text-sm hover:bg-amber-100" aria-label="エスプレッソを追加">
+        <span class="text-2xl">🍵</span><span class="text-xs font-medium mt-1">エスプレッソ</span><span class="text-xs text-gray-400">63mg/shot</span>
+      </button>
+      <button onclick="quickAdd('緑茶')" class="drink-btn flex flex-col items-center bg-green-50 border border-green-200 rounded-lg p-3 text-sm hover:bg-green-100" aria-label="緑茶を追加">
+        <span class="text-2xl">🍵</span><span class="text-xs font-medium mt-1">緑茶</span><span class="text-xs text-gray-400">30mg</span>
+      </button>
+      <button onclick="quickAdd('紅茶')" class="drink-btn flex flex-col items-center bg-red-50 border border-red-200 rounded-lg p-3 text-sm hover:bg-red-100" aria-label="紅茶を追加">
+        <span class="text-2xl">🫖</span><span class="text-xs font-medium mt-1">紅茶</span><span class="text-xs text-gray-400">47mg</span>
+      </button>
+      <button onclick="quickAdd('エナドリ')" class="drink-btn flex flex-col items-center bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm hover:bg-yellow-100" aria-label="エナジードリンクを追加">
+        <span class="text-2xl">⚡</span><span class="text-xs font-medium mt-1">エナドリ</span><span class="text-xs text-gray-400">80mg</span>
+      </button>
+    </div>
+    <div class="flex gap-3 flex-wrap items-end">
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">飲料種別</label>
+        <select id="drinkType" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+          <option value="コーヒー（普通）">コーヒー（普通）90mg</option>
+          <option value="コーヒー（大）">コーヒー（大）150mg</option>
+          <option value="エスプレッソ">エスプレッソ 63mg</option>
+          <option value="緑茶">緑茶 30mg</option>
+          <option value="紅茶">紅茶 47mg</option>
+          <option value="エナドリ">エナドリ 80mg</option>
+          <option value="カスタム">カスタム</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">mg（カスタム時）</label>
+        <input id="customMg" type="number" value="90" min="1" max="1000"
+          class="w-24 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">摂取時刻</label>
+        <input id="intakeTime" type="time" value="09:00"
+          class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <button onclick="addIntake()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">追加</button>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="bg-white rounded-xl shadow p-6 mb-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-base font-bold text-gray-700">📊 体内カフェイン濃度（0〜24時）</h2>
+      <div id="bedtimeInfo" class="text-sm"></div>
+    </div>
+    <canvas id="cafChart" height="250"></canvas>
+    <div class="mt-3 flex gap-4 text-xs text-gray-500 flex-wrap">
+      <span><span class="inline-block w-3 h-3 bg-blue-500 rounded mr-1"></span>カフェイン濃度</span>
+      <span><span class="inline-block w-3 h-3 rounded mr-1" style="background:#f97316"></span>就寝時刻</span>
+      <span><span class="inline-block w-3 h-3 bg-red-200 rounded mr-1"></span>要注意域 (>100mg)</span>
+    </div>
+  </div>
+
+  <!-- Safe coffee time + intake log -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+    <div class="bg-white rounded-xl shadow p-6">
+      <h2 class="text-base font-bold text-gray-700 mb-2">⏰ ラストセーフコーヒー</h2>
+      <div id="lastSafe" class="text-3xl font-bold text-green-600 my-2">--:--</div>
+      <div class="text-xs text-gray-500">この時刻以降のコーヒー（90mg）は就寝時に<br>カフェインが残る可能性があります</div>
+      <div class="text-xs text-gray-400 mt-1">就寝時 100mg 以下を目標として計算</div>
+    </div>
+    <div class="bg-white rounded-xl shadow p-6">
+      <h2 class="text-base font-bold text-gray-700 mb-2">📋 本日の摂取ログ</h2>
+      <div id="intakeLog" class="space-y-1 max-h-40 overflow-y-auto text-sm text-gray-700">
+        <p class="text-gray-400 italic text-xs">摂取記録なし</p>
+      </div>
+      <button onclick="clearLog()" class="mt-2 text-xs text-red-500 hover:underline">ログをクリア</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const DRINK_MG = {
+  'コーヒー（普通）': 90, 'コーヒー（大）': 150, 'エスプレッソ': 63,
+  '緑茶': 30, '紅茶': 47, 'エナドリ': 80
+};
+
+let intakes = [];
+
+function loadIntakes() {
+  try { intakes = JSON.parse(localStorage.getItem('caffeine_log') || '[]'); } catch(e) { intakes = []; }
+}
+function saveIntakes() { localStorage.setItem('caffeine_log', JSON.stringify(intakes)); }
+
+function updateHalfLifeLabel() {
+  document.getElementById('hlLabel').textContent = parseFloat(document.getElementById('halfLife').value).toFixed(1) + 'h';
+}
+
+function quickAdd(type) {
+  document.getElementById('drinkType').value = type;
+  const now = new Date();
+  document.getElementById('intakeTime').value = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  addIntake();
+}
+
+function addIntake() {
+  const type = document.getElementById('drinkType').value;
+  const mg = type === 'カスタム' ? parseFloat(document.getElementById('customMg').value) : (DRINK_MG[type] || 90);
+  const time = document.getElementById('intakeTime').value;
+  intakes.push({ type, mg, time, id: Date.now() });
+  saveIntakes();
+  redraw();
+}
+
+function clearLog() {
+  if (!confirm('本日のログをクリアしますか？')) return;
+  intakes = [];
+  saveIntakes();
+  redraw();
+}
+
+function removeIntake(id) {
+  intakes = intakes.filter(i => i.id !== id);
+  saveIntakes();
+  redraw();
+}
+
+function caffeineLevelAt(hourFloat, halfLifeH) {
+  let total = 0;
+  intakes.forEach(item => {
+    const [h, m] = item.time.split(':').map(Number);
+    const ingestH = h + m / 60;
+    const elapsed = hourFloat - ingestH;
+    if (elapsed >= 0) total += item.mg * Math.pow(0.5, elapsed / halfLifeH);
+  });
+  return total;
+}
+
+function redraw() {
+  const halfLife = parseFloat(document.getElementById('halfLife').value);
+  const bedtimeStr = document.getElementById('bedtime').value;
+  const [bh, bm] = bedtimeStr.split(':').map(Number);
+  const bedtimeH = bh + bm / 60;
+
+  // Total mg
+  const totalMg = intakes.reduce((s, i) => s + i.mg, 0);
+  document.getElementById('totalMg').textContent = totalMg + ' mg';
+  const totalEl = document.getElementById('totalStatus');
+  if (totalMg === 0) { totalEl.textContent = ''; }
+  else if (totalMg <= 200) { totalEl.textContent = '✅ 適量範囲内'; totalEl.className = 'text-xs text-green-600'; }
+  else if (totalMg <= 400) { totalEl.textContent = '⚠️ 上限に近い（推奨 400mg 以下）'; totalEl.className = 'text-xs text-yellow-600'; }
+  else { totalEl.textContent = '❌ 過剰摂取（400mg 超）'; totalEl.className = 'text-xs text-red-600'; }
+
+  // Bedtime caffeine level
+  const bedtimeMg = caffeineLevelAt(bedtimeH, halfLife);
+  const bedtimeEl = document.getElementById('bedtimeInfo');
+  let impact, color;
+  if (bedtimeMg < 50) { impact = '😴 良好'; color = 'text-green-600'; }
+  else if (bedtimeMg < 100) { impact = '🟡 軽度影響あり'; color = 'text-yellow-600'; }
+  else { impact = '🔴 睡眠影響 大'; color = 'text-red-600'; }
+  bedtimeEl.innerHTML = `就寝時カフェイン: <strong class="${color}">${Math.round(bedtimeMg)}mg ${impact}</strong>`;
+
+  // Last safe coffee time
+  // Find latest time t such that (90mg * 0.5^((bedtimeH-t)/halfLife) + current_at_bedtime) < 100
+  // Simplified: find t such that caffeineLevelAt(bedtimeH) with added 90mg at t is <= 100
+  let lastSafeH = -1;
+  for (let t = 0; t < bedtimeH; t += 0.25) {
+    // Level at bedtime if we add 90mg at t
+    const extra = 90 * Math.pow(0.5, (bedtimeH - t) / halfLife);
+    if (bedtimeMg + extra <= 100) lastSafeH = t;
+  }
+  if (lastSafeH < 0) {
+    document.getElementById('lastSafe').textContent = bedtimeMg >= 100 ? '今日はもう飲めません' : '--:--';
+  } else {
+    const lsh = Math.floor(lastSafeH);
+    const lsm = Math.round((lastSafeH - lsh) * 60);
+    document.getElementById('lastSafe').textContent = String(lsh).padStart(2,'0') + ':' + String(lsm).padStart(2,'0');
+  }
+
+  // Draw chart
+  const canvas = document.getElementById('cafChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.parentElement.clientWidth - 48;
+  const H = 250;
+  canvas.width = W;
+  canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { top: 15, right: 20, bottom: 35, left: 50 };
+  const cw = W - pad.left - pad.right;
+  const ch = H - pad.top - pad.bottom;
+
+  const pts = [];
+  for (let t = 0; t <= 24; t += 0.25) pts.push({ t, v: caffeineLevelAt(t, halfLife) });
+  const maxV = Math.max(400, ...pts.map(p => p.v)) * 1.1;
+
+  function xp(t) { return pad.left + (t / 24) * cw; }
+  function yp(v) { return pad.top + ch - (v / maxV) * ch; }
+
+  // Danger zone
+  const dangerY = yp(100);
+  ctx.fillStyle = 'rgba(254,202,202,0.4)';
+  ctx.fillRect(pad.left, pad.top, cw, dangerY - pad.top);
+
+  // Grid
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+  [0, 100, 200, 300, 400].forEach(v => {
+    if (v > maxV) return;
+    const y = yp(v);
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + cw, y); ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(v, pad.left - 4, y + 4);
+  });
+  [0,3,6,9,12,15,18,21,24].forEach(t => {
+    const x = xp(t);
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + ch); ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(t + ':00', x, pad.top + ch + 15);
+  });
+
+  // 100mg line
+  ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 1; ctx.setLineDash([4,3]);
+  ctx.beginPath(); ctx.moveTo(pad.left, yp(100)); ctx.lineTo(pad.left + cw, yp(100)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Bedtime line
+  ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.setLineDash([6,3]);
+  ctx.beginPath(); ctx.moveTo(xp(bedtimeH), pad.top); ctx.lineTo(xp(bedtimeH), pad.top + ch); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#f97316'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('就寝', xp(bedtimeH), pad.top + 10);
+
+  // Caffeine curve
+  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach((p, i) => { i === 0 ? ctx.moveTo(xp(p.t), yp(p.v)) : ctx.lineTo(xp(p.t), yp(p.v)); });
+  ctx.stroke();
+
+  // Intake markers
+  intakes.forEach(item => {
+    const [h, m] = item.time.split(':').map(Number);
+    const t = h + m / 60;
+    const v = caffeineLevelAt(t + 0.01, halfLife);
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath(); ctx.arc(xp(t), yp(v), 5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Y axis label
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  ctx.save(); ctx.translate(12, pad.top + ch / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('カフェイン (mg)', 0, 0); ctx.restore();
+
+  // Update log
+  const logEl = document.getElementById('intakeLog');
+  if (!intakes.length) { logEl.innerHTML = '<p class="text-gray-400 italic text-xs">摂取記録なし</p>'; return; }
+  logEl.innerHTML = intakes.map(item => `
+    <div class="flex justify-between items-center py-0.5">
+      <span>${item.time} ${item.type}</span>
+      <span class="flex items-center gap-2">
+        <span class="text-blue-600 font-medium">${item.mg}mg</span>
+        <button onclick="removeIntake(${item.id})" class="text-red-400 hover:text-red-600 text-xs" aria-label="削除">✕</button>
+      </span>
+    </div>`).join('');
+}
+
+loadIntakes();
+updateHalfLifeLabel();
+// Set default time to now
+const n = new Date();
+document.getElementById('intakeTime').value = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0');
+redraw();
+</script>
+</body>
+</html>
